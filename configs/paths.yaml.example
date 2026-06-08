@@ -1,0 +1,5 @@
+repo_root: .
+data_root: data_subsets
+output_root: outputs
+cache_root: .cache
+local_vllm_url: http://127.0.0.1:8000/v1

@@ -1,0 +1,8 @@
+[project]
+name = "clear-repro"
+version = "0.1.0"
+description = "Reproducibility scripts and public data subsets for CLEAR knowledge conflict experiments."
+requires-python = ">=3.9"
+
+[tool.setuptools]
+packages = []

@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+title: "CLEAR: Code and Data Subsets for Knowledge Conflict Experiments"
+message: "If you use this repository, please cite the associated paper and the source datasets."
+type: software
+authors:
+  - family-names: "CLEAR Authors"
+    given-names: ""
+year: 2026
+license: MIT

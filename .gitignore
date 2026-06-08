@@ -1,0 +1,11 @@
+configs/api_backends.yaml
+.env
+*.key
+*.log
+.batch_tmp/
+.cache/
+outputs/*
+!outputs/.gitkeep
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,11 @@
+main_models:
+  qwen3_8b: Qwen/Qwen3-8B
+  llama31_8b: meta-llama/Meta-Llama-3.1-8B-Instruct
+  aya_expanse_8b: CohereLabs/aya-expanse-8b
+api_models:
+  gpt4o_mini: gpt-4o-mini
+  gemini2_5_flash: gemini-2.5-flash
+  qwen3_next_80b: qwen3-next-80b-a3b-instruct
+translation_models:
+  nllb_main: facebook/nllb-200-3.3B
+  gemini_swap: gemini-2.5-pro
