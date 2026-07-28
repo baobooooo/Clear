@@ -13,6 +13,9 @@ from dataclasses import dataclass
 from typing import Any
 import requests
 
+
+INFERENCE_TEMPERATURE = 0.01
+
 @dataclass
 class ChatBackend:
     name: str
@@ -27,7 +30,7 @@ class ChatBackend:
 def build_messages(system_prompt: str, user_prompt: str) -> list[dict[str, str]]:
     return [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}]
 
-def call_openai_compatible(backend: ChatBackend, messages: list[dict[str, str]], temperature: float = 0.0) -> str:
+def call_openai_compatible(backend: ChatBackend, messages: list[dict[str, str]]) -> str:
     if not backend.base_url:
         raise ValueError("This backend does not expose an OpenAI-compatible base URL.")
     token = backend.token
@@ -37,7 +40,7 @@ def call_openai_compatible(backend: ChatBackend, messages: list[dict[str, str]],
     response = requests.post(
         endpoint,
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-        json={"model": backend.model_name, "messages": messages, "temperature": temperature},
+        json={"model": backend.model_name, "messages": messages, "temperature": INFERENCE_TEMPERATURE},
         timeout=120,
     )
     response.raise_for_status()

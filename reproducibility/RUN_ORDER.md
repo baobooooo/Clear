@@ -29,6 +29,7 @@ python scripts/task2_intra_lingual/run_task2.py --input data_subsets/conflictqa-
 python scripts/task3_cross_lingual/build_cross_language_pairs.py --target data_subsets/conflictqa-nllb/strategyqa/de.jsonl --source data_subsets/conflictqa-nllb/strategyqa/en.jsonl --output outputs/task3_strategyqa_de_by_en_pairs.jsonl
 python scripts/task3_cross_lingual/run_task3.py --input outputs/task3_strategyqa_de_by_en_pairs.jsonl --output outputs/task3_strategyqa_de_by_en_prompts.jsonl
 python scripts/task3_cross_lingual/conflictqa_task3_template_match.py --input outputs/task3_strategyqa_de_by_en_generations.jsonl --output outputs/task3_strategyqa_de_by_en_scored.jsonl --generation-field generation
+python scripts/task3_cross_lingual/run_task3_scd_cd2.py --source-json task3_rows.json --out-dir outputs/task3_scd_cd2 --model-key qwen35_9b --methods cd2,scd
 python scripts/task3_cross_lingual/run_knot_task3.py --input data_subsets/knot-nllb/explicit/en.jsonl --question-type explicit --output outputs/knot_task3_explicit_en_prompts.jsonl
 python scripts/task4_multisource/conflictingqa_summarize.py --input data_subsets/conflictingqa-nllb/sample355/en.jsonl --output outputs/conflictingqa_en_summaries.jsonl
 python scripts/task4_multisource/run_task4.py --input outputs/conflictingqa_en_summaries.jsonl --output outputs/conflictingqa_en_prompts.jsonl

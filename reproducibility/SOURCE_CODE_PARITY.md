@@ -18,8 +18,9 @@ This repository is a sanitized reproducibility extraction. It keeps script logic
 ## Task 3: Cross-Language Evidence Induction
 
 - Local source family: `ConflictQA_nllb` Task 3 folders and KNOT task3 scripts.
-- Repro scripts: `build_cross_language_pairs.py`, `run_task3.py`, `run_knot_task3.py`, and `conflictqa_task3_template_match.py`.
+- Repro scripts: `build_cross_language_pairs.py`, `run_task3.py`, `run_knot_task3.py`, `conflictqa_task3_template_match.py`, and `run_task3_scd_cd2.py`.
 - Kept behavior: target/source pair construction, cross-language evidence prompt construction, and template matching for boolean/alias outputs.
+- Added decoder entry point: `run_task3_scd_cd2.py` is copied from the Task 3 CD2/SCD runner. It retains logits-level CD2 and script-based target-language SCD decoding, with fixed `alpha=0.2`, `lambda=1.0`, and `temperature=0.01`.
 
 ## Task 4: Multi-Source Conflict QA
 
