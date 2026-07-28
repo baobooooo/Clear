@@ -1,27 +1,19 @@
+#!/usr/bin/env python3
+"""Compatibility entry point for the complete KNOT Task 3 rescue workflow."""
+
 from __future__ import annotations
 
+import runpy
 import sys
 from pathlib import Path
-_here = Path(__file__).resolve()
-for _parent in _here.parents:
-    if (_parent / "configs").exists():
-        sys.path.insert(0, str(_parent))
-        break
 
-import argparse
-from pathlib import Path
-from scripts.common.io_utils import read_jsonl, write_jsonl
-from scripts.common.prompts import prompt_task3
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="KNOT Task 3 prompt builder for simple, explicit, and implicit question types.")
-    parser.add_argument("--input", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--question-type", choices=["simple", "explicit", "implicit"], required=True)
-    args = parser.parse_args()
-    rows = [{**row, "task": "knot_task3", "question_type": args.question_type, "prompt": prompt_task3(row)} for row in read_jsonl(args.input)]
-    write_jsonl(args.output, rows)
-    print(f"wrote={args.output} rows={len(rows)}")
+    root = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(root))
+    sys.argv = ["scripts.task3_cross_lingual.run_knot_task1_task3", "--stages", "task3", *sys.argv[1:]]
+    runpy.run_module("scripts.task3_cross_lingual.run_knot_task1_task3", run_name="__main__")
+
 
 if __name__ == "__main__":
     main()

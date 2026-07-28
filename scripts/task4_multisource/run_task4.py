@@ -1,30 +1,40 @@
+#!/usr/bin/env python3
+"""Dispatch a complete Task 4 workflow.
+
+Use ``popqa`` for JSON answer generation plus Gemini judging, ``strategyqa``
+for boolean template judging, or ``summ`` for ConflictingQA summarization,
+back-translation, NLI, overlap, pair-win, and report stages.
+"""
+
 from __future__ import annotations
 
+import argparse
+import runpy
 import sys
 from pathlib import Path
-_here = Path(__file__).resolve()
-for _parent in _here.parents:
-    if (_parent / "configs").exists():
-        sys.path.insert(0, str(_parent))
-        break
 
-import argparse
-from pathlib import Path
-from scripts.common.io_utils import read_jsonl, write_jsonl
-from scripts.common.prompts import prompt_task4
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+
+MODULES = {
+    "popqa": "scripts.task4_multisource.run_popqa_task4",
+    "strategyqa": "scripts.task4_multisource.run_strategyqa_task4",
+    "summ": "scripts.task4_multisource.run_conflictingqa_task4_summ",
+}
+
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Task 4: build multi-source conflict QA prompts.")
-    parser.add_argument("--input", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--dry-run", action="store_true")
-    args = parser.parse_args()
-    rows = [{**row, "task": "task4_multisource", "prompt": prompt_task4(row)} for row in read_jsonl(args.input)]
-    if args.dry_run:
-        print(rows[0]["prompt"] if rows else "no_rows")
+    if len(sys.argv) == 1 or sys.argv[1] in {"-h", "--help"}:
+        parser = argparse.ArgumentParser(description="Run a complete Task 4 evaluation workflow.")
+        parser.add_argument("benchmark", choices=MODULES)
+        parser.print_help()
         return
-    write_jsonl(args.output, rows)
-    print(f"wrote={args.output} rows={len(rows)}")
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("benchmark", choices=MODULES)
+    args, remainder = parser.parse_known_args()
+    sys.argv = [MODULES[args.benchmark], *remainder]
+    runpy.run_module(MODULES[args.benchmark], run_name="__main__")
+
 
 if __name__ == "__main__":
     main()

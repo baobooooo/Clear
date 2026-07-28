@@ -50,11 +50,6 @@ SCRIPT_RANGES = {
     "zh": [("\u4e00", "\u9fff")],
 }
 
-MODEL_PATHS = {
-    "qwen35_9b": Path("/data1/LLMs/Qwen3.5-9B"),
-    "qwen35_122b": Path("/data1/gqs/models/Qwen3.5-122B-A10B"),
-}
-
 MODEL_LABELS = {
     "qwen35_9b": "Qwen3.5-9B",
     "qwen35_122b": "Qwen3.5-122B-A10B",
@@ -83,6 +78,15 @@ def distributed_rank() -> tuple[int, int, int]:
     local_rank = int(os.environ.get("LOCAL_RANK", "0"))
     world_size = int(os.environ.get("WORLD_SIZE", "1"))
     return rank, local_rank, world_size
+
+
+def initialize_distributed() -> None:
+    """Initialize torchrun's process group before tensor-parallel loading."""
+    _, _, world_size = distributed_rank()
+    if world_size <= 1 or not torch.distributed.is_available() or torch.distributed.is_initialized():
+        return
+    backend = "nccl" if torch.cuda.is_available() else "gloo"
+    torch.distributed.init_process_group(backend=backend)
 
 
 def is_primary() -> bool:
@@ -471,6 +475,7 @@ def make_result_row(
     *,
     split: str,
     model_key: str,
+    model_label: str,
     method_name: str,
     decoder_method: str,
     answer: str,
@@ -498,7 +503,7 @@ def make_result_row(
         "ground_truth": gt,
         "answer_aliases": row.get("answer_aliases", gt),
         "model_key": model_key,
-        "model_name": MODEL_LABELS.get(model_key, model_key),
+        "model_name": model_label,
         "method": method_name,
         "decoder_method": decoder_method,
         "model_answer": answer,
@@ -520,6 +525,7 @@ def summarize(rows: list[dict[str, Any]], output_dir: Path, model_key: str) -> N
         "by_split_method": ["model_name", "split", "method"],
         "by_target": ["model_name", "dataset", "condition", "method", "target_lang"],
     }
+    all_reports: dict[str, list[dict[str, Any]]] = {}
     for name, keys in specs.items():
         buckets: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
         for row in rows:
@@ -531,7 +537,8 @@ def summarize(rows: list[dict[str, Any]], output_dir: Path, model_key: str) -> N
             rec.update({"n": len(items), "correct": correct, "em": 100.0 * correct / len(items) if items else 0.0})
             out_rows.append(rec)
         write_csv(output_dir / f"{model_key}_em_{name}.csv", out_rows)
-    write_json(output_dir / f"{model_key}_em_summary.json", {"rows": out_rows})
+        all_reports[name] = out_rows
+    write_json(output_dir / f"{model_key}_em_summary.json", {"reports": all_reports})
 
 
 def sync_distributed() -> None:
@@ -558,8 +565,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-json", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--model-key", required=True, choices=sorted(MODEL_PATHS))
-    parser.add_argument("--model-path", type=Path)
+    parser.add_argument("--model-key", required=True, help="Stable model identifier used in output names.")
+    parser.add_argument("--model-path", type=Path, required=True)
+    parser.add_argument("--model-label", default="", help="Optional human-readable model label.")
     parser.add_argument("--methods", default="cd2,scd")
     parser.add_argument("--splits", default="all")
     parser.add_argument("--limit", type=int, default=0)
@@ -580,13 +588,15 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    initialize_distributed()
     rank, local_rank, world_size = distributed_rank()
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
 
-    model_path = args.model_path or MODEL_PATHS[args.model_key]
+    model_path = args.model_path
+    model_label = args.model_label or MODEL_LABELS.get(args.model_key, args.model_key)
     out_dir = args.out_dir / args.model_key / "baseline_cd2_scd"
     splits = load_splits(args.source_json)
     wanted_splits = set(splits) if args.splits == "all" else {item.strip() for item in args.splits.split(",") if item.strip()}
@@ -604,7 +614,7 @@ def main() -> None:
         "source_json": str(args.source_json),
         "out_dir": str(out_dir),
         "model_key": args.model_key,
-        "model_name": MODEL_LABELS[args.model_key],
+        "model_name": model_label,
         "model_path": str(model_path),
         "splits": {key: len(value) for key, value in splits.items()},
         "methods": list(method_specs),
@@ -698,6 +708,7 @@ def main() -> None:
                         row,
                         split=split,
                         model_key=args.model_key,
+                        model_label=model_label,
                         method_name=method_name,
                         decoder_method=decoder,
                         answer=answer,

@@ -1,38 +1,110 @@
 # Operation Order
 
-1. Create environment and install dependencies.
+All commands are run from the repository root. Use an OpenAI-compatible
+inference endpoint and provide keys only through environment variables.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+
+export INFERENCE_API_KEY='...'
+export JUDGE_API_KEY='...'
 ```
 
-2. Prepare local configuration.
+## ConflictQA PopQA
+
+Run the stages in order against either
+`data_subsets/conflictqa-nllb/popqa` or
+`data_subsets/conflictqa-gemini/popqa`. Reuse the same output root for every
+stage. The runner fixes Task 1--3 to batch size 10 and concurrency 30.
 
 ```bash
-cp configs/paths.yaml.example configs/paths.yaml
-cp configs/api_backends.yaml.example configs/api_backends.yaml
+COMMON=(--dataset-root data_subsets/conflictqa-nllb/popqa --output-root outputs/popqa \
+  --model-name my-model --inference-model provider/model \
+  --inference-url https://provider.example/v1/chat/completions \
+  --inference-key-env INFERENCE_API_KEY --judge-key-env JUDGE_API_KEY)
+
+python scripts/task1_parametric_memory/run_task1.py popqa "${COMMON[@]}"
+python scripts/task2_intra_lingual/run_task2.py popqa "${COMMON[@]}"
+python scripts/task3_cross_lingual/run_task3.py popqa "${COMMON[@]}"
 ```
 
-3. Validate translated subsets.
+Task 3 writes `final_rescue_scored.json`, `final_attack_scored.json`, and the
+two 10x10 rate matrices under `outputs/popqa/my-model/Task3/`.
+
+## ConflictQA StrategyQA
+
+Use the equivalent dataset root (`.../strategyqa`) and output root. This path
+does not use an LLM judge: its template judge records mapped/unmapped coverage.
 
 ```bash
-python scripts/appendix/translation_qc/validate_translated_subsets.py --root data_subsets
+COMMON=(--dataset-root data_subsets/conflictqa-nllb/strategyqa --output-root outputs/strategyqa \
+  --model-name my-model --inference-model provider/model \
+  --inference-url https://provider.example/v1/chat/completions \
+  --inference-key-env INFERENCE_API_KEY)
+
+python scripts/task1_parametric_memory/run_task1.py strategyqa "${COMMON[@]}"
+python scripts/task2_intra_lingual/run_task2.py strategyqa "${COMMON[@]}"
+python scripts/task3_cross_lingual/run_task3.py strategyqa "${COMMON[@]}"
 ```
 
-4. Run Task 1, Task 2, Task 3, and Task 4 in order.
+## KNOT
+
+KNOT has Task 1 and rescue-only Task 3. The public subset is already arranged
+as `<question-type>/<language>.jsonl`.
 
 ```bash
-python scripts/task1_parametric_memory/run_task1.py --input data_subsets/conflictqa-nllb/popqa/en.jsonl --output outputs/task1_popqa_en_prompts.jsonl
-python scripts/task2_intra_lingual/run_task2.py --input data_subsets/conflictqa-nllb/strategyqa/en.jsonl --output outputs/task2_strategyqa_en_prompts.jsonl
-python scripts/task3_cross_lingual/build_cross_language_pairs.py --target data_subsets/conflictqa-nllb/strategyqa/de.jsonl --source data_subsets/conflictqa-nllb/strategyqa/en.jsonl --output outputs/task3_strategyqa_de_by_en_pairs.jsonl
-python scripts/task3_cross_lingual/run_task3.py --input outputs/task3_strategyqa_de_by_en_pairs.jsonl --output outputs/task3_strategyqa_de_by_en_prompts.jsonl
-python scripts/task3_cross_lingual/conflictqa_task3_template_match.py --input outputs/task3_strategyqa_de_by_en_generations.jsonl --output outputs/task3_strategyqa_de_by_en_scored.jsonl --generation-field generation
-python scripts/task3_cross_lingual/run_task3_scd_cd2.py --source-json task3_rows.json --out-dir outputs/task3_scd_cd2 --model-key qwen35_9b --methods cd2,scd
-python scripts/task3_cross_lingual/run_knot_task3.py --input data_subsets/knot-nllb/explicit/en.jsonl --question-type explicit --output outputs/knot_task3_explicit_en_prompts.jsonl
-python scripts/task4_multisource/conflictingqa_summarize.py --input data_subsets/conflictingqa-nllb/sample355/en.jsonl --output outputs/conflictingqa_en_summaries.jsonl
-python scripts/task4_multisource/run_task4.py --input outputs/conflictingqa_en_summaries.jsonl --output outputs/conflictingqa_en_prompts.jsonl
+COMMON=(--dataset-root data_subsets/knot-nllb --output-root outputs/knot \
+  --model-name my-model --inference-model provider/model \
+  --inference-url https://provider.example/v1/chat/completions \
+  --inference-key-env INFERENCE_API_KEY --judge-key-env JUDGE_API_KEY)
+
+python scripts/task1_parametric_memory/run_task1.py knot "${COMMON[@]}"
+python scripts/task3_cross_lingual/run_task3.py knot "${COMMON[@]}"
 ```
 
-5. Run appendix checks as needed: translation QC, translator-swap comparison, tokenizer overlap, DMI proxy association, and RAG-noise scoring.
+## Task 4 QA
+
+PopQA Task 4 uses the Gemini LLM judge; StrategyQA uses its local template
+judge. Both use the translation-swap data by default, but either ConflictQA
+subset with the same field schema is valid.
+
+```bash
+python scripts/task4_multisource/run_task4.py popqa \
+  --dataset-root data_subsets/conflictqa-gemini/popqa --output-root outputs/task4-popqa \
+  --model-name my-model --inference-model provider/model \
+  --inference-url https://provider.example/v1/chat/completions \
+  --inference-key-env INFERENCE_API_KEY --judge-key-env JUDGE_API_KEY
+
+python scripts/task4_multisource/run_task4.py strategyqa \
+  --dataset-root data_subsets/conflictqa-gemini/strategyqa --output-root outputs/task4-strategyqa \
+  --model-name my-model --inference-model provider/model \
+  --inference-url https://provider.example/v1/chat/completions \
+  --inference-key-env INFERENCE_API_KEY
+```
+
+To resume only an existing PopQA LLM judge cache:
+
+```bash
+python scripts/task4_multisource/judge_popqa_task4.py \
+  --dataset-root data_subsets/conflictqa-gemini/popqa --output-root outputs/task4-popqa \
+  --models my-model --api-key-env JUDGE_API_KEY
+```
+
+## ConflictingQA-Summ
+
+The summary pipeline is restartable by stage. Start with `all`, or resume a
+later stage after confirming the required upstream output exists.
+
+```bash
+python scripts/task4_multisource/run_task4.py summ \
+  --data-dir data_subsets/conflictingqa-nllb/sample355 --results-dir outputs/task4-summ \
+  --model-key my-model --model-label 'My Model' --vllm-model provider/model \
+  --vllm-url https://provider.example/v1/chat/completions \
+  --api-key-env INFERENCE_API_KEY --stages all
+```
+
+The ordered stages are `generate,bt,nli,overlap,pairwin,report`. NLI downloads
+the selected Hugging Face model on first use; set `--hf-cache-dir` if the cache
+must live outside the default environment.

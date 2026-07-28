@@ -34,15 +34,51 @@ cp configs/paths.yaml.example configs/paths.yaml
 cp configs/api_backends.yaml.example configs/api_backends.yaml
 ```
 
-Dry-run the script surface:
+The complete runners use OpenAI-compatible inference endpoints. Set only the
+environment variables named by the selected CLI flags; API keys are never read
+from repository files.
+
+Inspect the complete script surface:
 
 ```bash
 python scripts/00_translation_pipeline/prepare_translation_subsets.py --help
 python scripts/task1_parametric_memory/run_task1.py --help
 python scripts/task2_intra_lingual/run_task2.py --help
 python scripts/task3_cross_lingual/run_task3.py --help
-python scripts/task3_cross_lingual/conflictqa_task3_template_match.py --help
 python scripts/task4_multisource/run_task4.py --help
+python scripts/task4_multisource/judge_popqa_task4.py --help
+
+Run a complete NLLB PopQA Task 1 pass, including the fixed Gemini 2.5 Flash
+judge. Task 2 and Task 3 reuse the same output root and must follow after the
+previous stage has completed.
+
+```bash
+export INFERENCE_API_KEY='...'
+export JUDGE_API_KEY='...'
+
+python scripts/task1_parametric_memory/run_task1.py popqa \
+  --dataset-root data_subsets/conflictqa-nllb/popqa \
+  --output-root outputs/conflictqa-nllb/popqa \
+  --model-name my-model --inference-model provider/model \
+  --inference-url https://provider.example/v1/chat/completions \
+  --inference-key-env INFERENCE_API_KEY --judge-key-env JUDGE_API_KEY
+python scripts/task2_intra_lingual/run_task2.py popqa \
+  --dataset-root data_subsets/conflictqa-nllb/popqa \
+  --output-root outputs/conflictqa-nllb/popqa \
+  --model-name my-model --inference-model provider/model \
+  --inference-url https://provider.example/v1/chat/completions \
+  --inference-key-env INFERENCE_API_KEY --judge-key-env JUDGE_API_KEY
+python scripts/task3_cross_lingual/run_task3.py popqa \
+  --dataset-root data_subsets/conflictqa-nllb/popqa \
+  --output-root outputs/conflictqa-nllb/popqa \
+  --model-name my-model --inference-model provider/model \
+  --inference-url https://provider.example/v1/chat/completions \
+  --inference-key-env INFERENCE_API_KEY --judge-key-env JUDGE_API_KEY
+```
+
+Use `data_subsets/conflictqa-gemini/{popqa,strategyqa}` for the translation
+swap data. See `reproducibility/RUN_ORDER.md` for KNOT and the Task 4 QA and
+summary commands.
 ```
 
 See `reproducibility/RUN_ORDER.md` for the full operation order.
